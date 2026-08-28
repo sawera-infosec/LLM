@@ -1,0 +1,133 @@
+version: '3.8'
+
+services:
+  # Database Service
+  db:
+    image: postgres:15-alpine
+    container_name: mini_llm_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password123
+      POSTGRES_DB: mini_llm_studio
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mini_llm_studio"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  # Auth Service (Node.js)
+  auth-service:
+    build: ./auth-service
+    image: mini_llm_auth_image
+    container_name: mini_llm_auth
+    ports:
+      - "8001:8001"
+    environment:
+      - PORT=8001
+      - DB_USER=postgres
+      - DB_PASSWORD=password123
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=mini_llm_studio
+      - JWT_SECRET=super_secret_key_987654321_must_be_very_long_to_meet_signature_standards_minimum_256_bits
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8001/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  # Dataset Service
+  dataset-service:
+    build: ./dataset-service
+    image: mini_llm_datasets_image
+    container_name: mini_llm_datasets
+    ports:
+      - "8002:8002"
+    environment:
+      - PORT=8002
+      - DB_URI=postgresql://postgres:password123@db:5432/mini_llm_studio
+    volumes:
+      - ./dataset-service/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8002/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  # AI Service (PyTorch + FastAPI)
+  ai-service:
+    build: ./ai-service
+    image: mini_llm_ai_image
+    container_name: mini_llm_ai
+    ports:
+      - "8003:8003"
+    environment:
+      - DB_URI=postgresql://postgres:password123@db:5432/mini_llm_studio
+    volumes:
+      - ./ai-service/saved_models:/app/saved_models
+      - ./dataset-service/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  # API Gateway
+  api-gateway:
+    build: ./api-gateway
+    image: mini_llm_gateway_image
+    container_name: mini_llm_gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - AUTH_SERVICE_URL=http://auth-service:8001
+      - DATASET_SERVICE_URL=http://dataset-service:8002
+      - AI_SERVICE_URL=http://ai-service:8003
+      - JWT_SECRET=super_secret_key_987654321_must_be_very_long_to_meet_signature_standards_minimum_256_bits
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8000/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      dataset-service:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    restart: on-failure
+
+  # UI Service (React Dashboard)
+  ui-service:
+    build: ./ui-service
+    image: mini_llm_ui_image
+    container_name: mini_llm_ui
+    ports:
+      - "3000:3000"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    restart: always
+
+volumes:
+  pgdata:

@@ -1,0 +1,12 @@
+com\llmstudio\auth\model\User.class
+com\llmstudio\auth\controller\AuthController$ForgotPasswordRequest.class
+com\llmstudio\auth\config\SecurityConfig.class
+com\llmstudio\auth\repository\UserRepository.class
+com\llmstudio\auth\controller\AuthController$VerifyRequest.class
+com\llmstudio\auth\controller\AuthController$SignupRequest.class
+com\llmstudio\auth\controller\AuthController$ResetPasswordRequest.class
+com\llmstudio\auth\controller\AuthController$PasswordResetInfo.class
+com\llmstudio\auth\controller\AuthController.class
+com\llmstudio\auth\AuthApplication.class
+com\llmstudio\auth\controller\AuthController$LoginRequest.class
+com\llmstudio\auth\util\JwtUtil.class

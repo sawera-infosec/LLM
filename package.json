@@ -1,0 +1,16 @@
+{
+  "name": "llm-studio-platform",
+  "version": "1.0.0",
+  "description": "Enterprise AI SaaS Platform",
+  "scripts": {
+    "dev-all": "concurrently \"npm run auth\" \"npm run dataset\" \"npm run api\" \"npm run ai\" \"npm run ui\"",
+    "auth": "cd auth-service && npm install && npm start",
+    "dataset": "cd dataset-service && npm install && npm start",
+    "api": "cd api-gateway && npm install && npm start",
+    "ai": "cd ai-service && python -m pip install -r requirements.txt && python -m uvicorn main:app --port 8003",
+    "ui": "cd ui-service && npm install && npm run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
